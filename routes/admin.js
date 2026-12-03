@@ -54,7 +54,16 @@ router.post('/upload', upload.single('file'), async (req, res) => {
       resource_type: result.resource_type,
     });
   } catch (error) {
-    res.status(500).json({ message: 'Cloudinary upload failed', error: error.message });
+    console.error('Cloudinary upload failed:', {
+      message: error.message,
+      http_code: error.http_code,
+      name: error.name,
+    });
+    res.status(error.http_code || 500).json({
+      message: 'Cloudinary upload failed',
+      error: error.message,
+      cloudinary_http_code: error.http_code || null,
+    });
   }
 });
 
@@ -227,7 +236,17 @@ router.delete('/services/:id', async (req, res) => {
 // CREATIVE WORK CRUD
 router.post('/creative-work', async (req, res) => {
   try {
-    const work = await CreativeWork.create(req.body);
+    const { title, description, category, thumbnail_url, media_url, external_url, tools, is_featured } = req.body;
+    const work = await CreativeWork.create({
+      title,
+      description,
+      category,
+      thumbnail_url: thumbnail_url || '',
+      media_url: media_url || '',
+      external_url: external_url || '',
+      tools,
+      is_featured,
+    });
     res.status(201).json(work);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -236,7 +255,11 @@ router.post('/creative-work', async (req, res) => {
 
 router.put('/creative-work/:id', async (req, res) => {
   try {
-    const work = await CreativeWork.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    const { title, description, category, thumbnail_url, media_url, external_url, tools, is_featured } = req.body;
+    const updates = { title, description, category, external_url, tools, is_featured };
+    if (thumbnail_url !== undefined) updates.thumbnail_url = thumbnail_url;
+    if (media_url !== undefined) updates.media_url = media_url;
+    const work = await CreativeWork.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
     if (!work) return res.status(404).json({ message: 'Creative work not found' });
     res.json(work);
   } catch (error) {
